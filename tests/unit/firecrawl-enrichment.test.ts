@@ -64,6 +64,21 @@ describe("firecrawl enrichment", () => {
     const enriched = await enrichLeadWithFirecrawl(lead, "fc-test", log);
 
     expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.firecrawl.dev/v2/scrape",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          url: "https://acme.example",
+          onlyMainContent: true,
+          formats: ["markdown", "links"],
+          timeout: 25_000,
+          removeBase64Images: true,
+          blockAds: true,
+          storeInCache: true,
+        }),
+      })
+    );
     expect(enriched.email).toBe("sales@example.com");
     expect(enriched.phone).toBe("5125550100");
     expect(enriched.phones).toEqual(["5125550100"]);
@@ -143,6 +158,28 @@ describe("firecrawl enrichment", () => {
     expect(result[1]?.email).toBeUndefined();
     expect(result[2]?.email).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([410, "timeout"] as const)("preserves the base lead on %s", async (failure) => {
+    const fetchMock = vi.fn(async () => {
+      if (failure === "timeout") throw new DOMException("Aborted", "AbortError");
+      return firecrawlError(failure, "Endpoint unavailable");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const lead: LeadCandidate = {
+        id: "base",
+        companyName: "Example",
+        website: "https://example.com",
+        source: "googlePlaces",
+      };
+      const result = await enrichLeadWithFirecrawl(lead, "fc-test", log);
+      expect(result).toEqual(expect.objectContaining({ ...lead, websiteDomain: "example.com" }));
+      expect(result.email).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("short-circuits remaining lead scrapes when Firecrawl credits are exhausted", async () => {

@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Logger } from "@/lib/logging";
 
-const FIRECRAWL_BASE_URL = "https://api.firecrawl.dev/v1";
+const FIRECRAWL_BASE_URL = "https://api.firecrawl.dev/v2";
 
 interface FirecrawlErrorResponse {
   success?: false;

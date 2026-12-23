@@ -209,6 +209,17 @@ async function main() {
       console.log("[smoke] control-plane knowledge pack passed");
     }
 
+    // Use the same explicit scope for the saved row, template and provider.
+    // Untagged records are ineligible for a business-specific run.
+    const scope = { businessUnit: "rt_solutions", location: "New Orleans, LA" };
+    const sourceRequest = {
+      ...scope,
+      sources: ["firestore"],
+      limit: 1,
+      includeEnrichment: false,
+      minScore: 0,
+    };
+
     // 3) Seed one lead for deterministic worker run
     await db.collection("leads").doc(leadDocId).set({
       userId: uid,
@@ -218,7 +229,7 @@ async function main() {
       phone: "+15555550123",
       website: "https://example.com",
       industry: "Testing",
-      location: "New Orleans",
+      ...scope,
       createdAt: new Date(),
     });
     console.log("[smoke] seeded smoke lead");
@@ -230,12 +241,7 @@ async function main() {
         headers: authHeaders,
         body: JSON.stringify({
           name: templateName,
-          params: {
-            sources: ["firestore"],
-            limit: 1,
-            includeEnrichment: false,
-            minScore: 0,
-          },
+          params: sourceRequest,
         }),
       });
       if (!response.ok) {
@@ -251,19 +257,19 @@ async function main() {
       const { response, payload } = await requestJson(`${baseUrl}/api/leads/source`, {
         method: "POST",
         headers: authHeaders,
-        body: JSON.stringify({
-          sources: ["firestore"],
-          limit: 1,
-          includeEnrichment: false,
-          minScore: 0,
-        }),
+        body: JSON.stringify(sourceRequest),
       });
       if (!response.ok) {
         throw new Error(`Lead source failed (${response.status}): ${JSON.stringify(payload)}`);
       }
       runId = payload?.runId;
       assert(typeof runId === "string" && runId.length > 0, "Lead source missing runId.");
-      assert(Array.isArray(payload?.leads) && payload.leads.length > 0, "Lead source returned no leads.");
+      assert(
+        Array.isArray(payload?.leads) && payload.leads.length === 1 &&
+        payload.leads[0]?.id === leadDocId && payload.leads[0]?.source === "firestore" &&
+        payload.leads[0]?.businessUnit === scope.businessUnit && payload.leads[0]?.location === scope.location,
+        "Lead source did not return the expected scoped smoke lead."
+      );
       coreRouteChecks.leadSource = true;
       console.log(`[smoke] lead source passed runId=${runId}`);
     }

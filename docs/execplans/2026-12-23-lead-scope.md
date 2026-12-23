@@ -26,3 +26,10 @@ All 638 smoke tests, strict lint, type checking and the dependency audit passed.
 The saved-lead provider checks the latest four times the requested count, up
 to 100 records. It can omit older matches. Use a city and state for named
 cities shared by multiple states. Existing sourcing history stays intact.
+
+The first staging check stopped at the unclassified synthetic record before
+promotion. The deployment fixture now shares an explicit business and city
+with the template and request. The smoke test requires the exact saved lead
+ID, source, business and locality. Keep the provider filters unchanged.
+Run `node --check scripts/post-deploy-smoke.mjs` and the deployment workflow
+unit suite before retrying the normal staged release.

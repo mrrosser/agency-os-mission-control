@@ -79,6 +79,9 @@ describe("CRM locality matching", () => {
     ["Atlanta, GA", "Atlanta, Georgia, United States"],
     ["Atlanta", "Atlanta GA"],
     ["Texas", "Houston, TX 77002-0001"],
+    ["Houston, TX 77002", "Houston, TX 77002-1234"],
+    ["77002", "Houston, TX 77002-1234"],
+    ["77002-1234", "Houston, TX 77002-1234"],
     ["Virginia", "Richmond, VA"],
     ["Washington, D.C.", "District of Columbia"],
     ["DC", "Washington, D.C. 20001"],
@@ -97,6 +100,9 @@ describe("CRM locality matching", () => {
     ["Virginia", "Charleston, West Virginia"],
     ["Washington, DC", "Seattle, WA"],
     ["Houston, TX 77002", "Houston, TX 77003"],
+    ["77002-1234", "Houston, TX 77002-5678"],
+    ["77002-1234", "Houston, TX 77002"],
+    ["77002", "Houston, TX"],
     ["Mississippi", ""],
   ])("rejects %s in %s", (target, actual) => {
     expect(matchesLeadLocation(actual, target)).toBe(false);

@@ -34,7 +34,7 @@ export function matchesLeadLocation(address: string | undefined, requested: stri
   if (!address?.trim() || !requested.trim()) return false;
   const target = parseLocality(requested);
   const actual = parseLocality(address);
-  if (target.zip && target.zip !== actual.zip) return false;
+  if (target.zip && target.zip !== actual.zip?.slice(0, target.zip.length)) return false;
   if (target.state && target.state !== actual.state) return false;
   if (target.city === "WASHINGTON" && target.state === "DC" && !actual.city) return true;
   return target.city ? target.city === actual.city : Boolean(target.state || target.zip);

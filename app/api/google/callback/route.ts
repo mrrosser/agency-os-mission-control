@@ -173,7 +173,7 @@ function resultResponse(input: {
       input.stateData?.origin,
       input.request.nextUrl.origin
     ).origin;
-  } catch (error) {
+  } catch {
     origin = "https://leadflow-review.web.app";
   }
   const redirectUrl = sanitizeReturnTo(input.stateData?.returnTo, origin);
@@ -411,7 +411,7 @@ export const GET = withApiHandler(async ({ request, log }) => {
   let identity: Awaited<ReturnType<typeof fetchGoogleAccountIdentity>>;
   try {
     identity = await fetchGoogleAccountIdentity(accessToken, log);
-  } catch (error) {
+  } catch {
     return resultResponse({
       request,
       state,

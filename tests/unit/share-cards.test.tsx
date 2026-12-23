@@ -111,7 +111,7 @@ describe("first-party share cards", () => {
   it("shows the actual sync gaps in the private workbench", () => {
     const html = renderToStaticMarkup(<FirstPartyShareCards />);
     expect(html).toContain("Current submission-to-CRM receipts still need verification");
-    expect(html).toContain("automatic internal CRM bridge is not built yet");
+    expect(html).toContain("private CRM inbox shows delivered website requests");
     expect(html).toContain("Open public contact card");
     expect(html).not.toMatch(/local review candidate|not published replacements|local candidate/i);
     expect(html).toContain("does not collect the visitor");

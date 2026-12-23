@@ -1,3 +1,15 @@
+# RT website intake review inbox — 2026-12-22
+
+Implemented the dedicated RT intake receiver and private owner inbox.
+All 2,599 unit and smoke tests passed with a 30-second per-test timeout.
+One unrelated warm-reconnect test had exceeded the default five seconds
+in the initial run. Lint had two unchanged Google callback warnings.
+The website's isolated end-to-end run produced ten inbox records from
+ten services, including recovery after a lost response. No leads, outreach,
+live provider writes or deployment. See [the integration guide](../rt-intake.md).
+
+---
+
 # LeadFlow Firecrawl v2 migration - 2026-11-27
 
 The raw scrape client targets v2 ahead of the December 10 provider shutdown. Existing formats, request options, quota cap and base-lead fallback are unchanged. Added mocked checks for the v2 request and 410/abort fallback. Ten focused tests and all 634 smoke tests passed. Lint completed with no errors and two warnings in the unchanged Google callback. The full unit run had two timeouts in unrelated suites, which both passed on isolated rerun (63 tests); local build hit a Windows sandbox mkdir error. Production runtime verification is still pending. No live Firecrawl calls, credit changes, or deployment.

@@ -9,6 +9,13 @@ export const SECOND_BRAIN_SECRET_REFERENCES = Object.freeze({
   SECOND_BRAIN_OPERATOR_UID: "second-brain-operator-uid",
 });
 
+// These bindings are new on the first inbox release. Require them on each
+// release candidate without changing the existing five-reference live snapshot.
+export const RT_INTAKE_SECRET_REFERENCES = Object.freeze({
+  RT_INTAKE_TOKEN: "rt-intake-token",
+  RT_INTAKE_OWNER_UID: "rt-intake-owner-uid",
+});
+
 export function validateProviderSendFlag(value) {
   if (value !== "true" && value !== "false") {
     throw new Error("WARM_RECONNECT_PROVIDER_SEND_ENABLED must be exactly true or false");
@@ -24,9 +31,9 @@ function revisionEnvironment(revision) {
   return containers[0].env;
 }
 
-export function snapshotSecondBrainReferences(revision) {
+function requireSecretReferences(revision, references) {
   const env = revisionEnvironment(revision);
-  const bindings = Object.entries(SECOND_BRAIN_SECRET_REFERENCES).map(([envName, secret]) => {
+  return Object.entries(references).map(([envName, secret]) => {
     const matches = env.filter((entry) => entry?.name === envName);
     const entry = matches[0];
     if (matches.length !== 1 || Object.hasOwn(entry, "value")
@@ -36,6 +43,10 @@ export function snapshotSecondBrainReferences(revision) {
     }
     return { envName, secret, version: "latest" };
   });
+}
+
+export function snapshotSecondBrainReferences(revision) {
+  const bindings = requireSecretReferences(revision, SECOND_BRAIN_SECRET_REFERENCES);
   return { schemaVersion: 1, bindings };
 }
 
@@ -53,6 +64,7 @@ export function verifyPreservedRuntime(revision, snapshot, expectedSendFlag) {
   if (secondBrainUpdateSecrets(snapshotSecondBrainReferences(revision)) !== expected) {
     throw new Error("Runtime Secret Manager references do not match the pre-deploy snapshot");
   }
+  requireSecretReferences(revision, RT_INTAKE_SECRET_REFERENCES);
   const flagEntries = revisionEnvironment(revision).filter((entry) => entry?.name === "WARM_RECONNECT_PROVIDER_SEND_ENABLED");
   if (flagEntries.length !== 1 || flagEntries[0].value !== expectedSendFlag || flagEntries[0].valueFrom) {
     throw new Error("Runtime provider-send flag does not match this workflow's explicit setting");
@@ -86,7 +98,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
     } else if (command === "verify") {
       const snapshot = JSON.parse(fs.readFileSync(path, "utf8"));
       verifyPreservedRuntime(readRevisionFromStdin(), snapshot, flag);
-      process.stdout.write("Verified five preserved secret references and the exact provider-send flag.\n");
+      process.stdout.write("Verified five preserved references, two RT inbox references and the exact provider-send flag.\n");
     } else if (command === "set-send-flag") {
       const revised = replaceProviderSendDotenvFlag(fs.readFileSync(path, "utf8"), flag);
       fs.writeFileSync(path, revised, { mode: 0o600 });

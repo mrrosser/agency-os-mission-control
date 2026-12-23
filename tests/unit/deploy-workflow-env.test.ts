@@ -36,11 +36,14 @@ describe("Firebase deployment environment propagation", () => {
     const source = readFileSync(join(process.cwd(), path), "utf8");
     const capture = source.indexOf('firebase-preserved-runtime.mjs capture "$SECOND_BRAIN_SNAPSHOT_PATH"');
     const firstFrameworkDeploy = source.indexOf("functions:artifacts:setpolicy");
-    const updateSecrets = source.indexOf('--update-secrets "$SECOND_BRAIN_SECRET_REFS"');
+    const updateSecrets = source.indexOf('--update-secrets "$SECOND_BRAIN_SECRET_REFS,RT_INTAKE_TOKEN=rt-intake-token:latest,RT_INTAKE_OWNER_UID=rt-intake-owner-uid:latest"');
     const verify = source.indexOf('firebase-preserved-runtime.mjs verify "$SECOND_BRAIN_SNAPSHOT_PATH"');
     expect(capture).toBeGreaterThan(-1);
     expect(firstFrameworkDeploy).toBeGreaterThan(capture);
     expect(updateSecrets).toBeGreaterThan(firstFrameworkDeploy);
+    expect(source.lastIndexOf("--no-traffic", updateSecrets)).toBeGreaterThan(firstFrameworkDeploy);
+    expect(source.match(/firebase-preserved-runtime\.mjs verify /g)).toHaveLength(3);
+    expect(readFileSync(join(process.cwd(), workflows[1]), "utf8")).not.toContain("RT_INTAKE_");
     expect(verify).toBeGreaterThan(updateSecrets);
     expect(source).toContain('gcloud run revisions describe "$LIVE_BEFORE_FRAMEWORKS"');
     expect(source).toContain('select((.percent // 0) == 100)');

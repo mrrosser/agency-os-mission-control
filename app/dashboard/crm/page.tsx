@@ -5,6 +5,7 @@ import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-p
 import { AlertTriangle, Calendar, CircleCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { PortfolioRegistrySummary } from "@/components/crm/portfolio-registry-summary";
+import { RtIntakeInbox } from "@/components/crm/rt-intake-inbox";
 import { WarmReconnectCampaign } from "@/components/crm/warm-reconnect-campaign";
 import { WarmReconnectActivation } from "@/components/crm/warm-reconnect-activation";
 import { WarmReconnectOwnerTest } from "@/components/crm/warm-reconnect-owner-test";
@@ -811,6 +812,9 @@ export default function CRMPage() {
       </div>
 
       <div id="crm-panel-people" role="tabpanel" aria-labelledby="crm-tab-people" hidden={workspace !== "people"} className="crm-panel">
+      {user && workspace === "people" && brandFilter !== "rosser_nft_gallery" && (
+        <RtIntakeInbox key={user.uid} user={user} />
+      )}
       <div className="crm-filterbar">
         <label htmlFor="crm-search">Find a pipeline contact<input id="crm-search" type="search" value={peopleQuery} onChange={(event) => setPeopleQuery(event.target.value)} placeholder="Name, organization, email or phone" /></label>
         <label htmlFor="crm-brand-filter">Business<select id="crm-brand-filter" value={brandFilter} onChange={(event) => setBrandFilter(event.target.value as CrmBrandFilter)}><option value="all">Both businesses</option><option value="rosser_nft_gallery">Rosser Gallery</option><option value="rt_solutions">RT Solutions</option></select></label>

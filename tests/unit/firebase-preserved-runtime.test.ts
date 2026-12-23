@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   SECOND_BRAIN_SECRET_REFERENCES,
+  RT_INTAKE_SECRET_REFERENCES,
   replaceProviderSendDotenvFlag,
   secondBrainUpdateSecrets,
   snapshotSecondBrainReferences,
@@ -15,7 +16,7 @@ function revision(flag = "false") {
     spec: {
       containers: [{
         env: [
-          ...Object.entries(SECOND_BRAIN_SECRET_REFERENCES).map(([name, secret]) => ({
+          ...Object.entries({ ...SECOND_BRAIN_SECRET_REFERENCES, ...RT_INTAKE_SECRET_REFERENCES }).map(([name, secret]) => ({
             name, valueFrom: { secretKeyRef: { name: secret, key: "latest" } },
           })),
           { name: "WARM_RECONNECT_PROVIDER_SEND_ENABLED", value: flag },
@@ -38,6 +39,30 @@ describe("preserved Firebase runtime configuration", () => {
 
   it.each(["true", "false"])("verifies the exact runtime flag %s", (flag) => {
     expect(verifyPreservedRuntime(revision(flag), snapshotSecondBrainReferences(revision()), flag)).toBe(true);
+  });
+
+  it("accepts a pre-inbox live snapshot but requires both inbox references on the candidate", () => {
+    const old = revision();
+    old.spec.containers[0].env = old.spec.containers[0].env.filter(e => !e.name.startsWith("RT_INTAKE_"));
+    const snapshot = snapshotSecondBrainReferences(old);
+    expect(snapshot).toEqual(snapshotSecondBrainReferences(revision()));
+    expect(verifyPreservedRuntime(revision(), snapshot, "false")).toBe(true);
+    expect(() => verifyPreservedRuntime(old, snapshot, "false")).toThrow("RT_INTAKE_TOKEN");
+  });
+
+  it.each(Object.keys(RT_INTAKE_SECRET_REFERENCES))("rejects missing, duplicate, literal, renamed or repinned %s", name => {
+    const snapshot = snapshotSecondBrainReferences(revision());
+    for (const change of ["missing", "duplicate", "literal", "renamed", "repinned"]) {
+      const candidate = revision();
+      const env = candidate.spec.containers[0].env;
+      const index = env.findIndex(e => e.name === name);
+      if (change === "missing") env.splice(index, 1);
+      if (change === "duplicate") env.push(env[index]);
+      if (change === "literal") env[index] = { name, value: "must-never-appear" };
+      if (change === "renamed") env[index].valueFrom!.secretKeyRef.name = "wrong";
+      if (change === "repinned") env[index].valueFrom!.secretKeyRef.key = "1";
+      expect(() => verifyPreservedRuntime(candidate, snapshot, "false")).toThrow(name);
+    }
   });
 
   it.each(["TRUE", "False", " true", "false\n", "", "yes", undefined, true])("rejects nonliteral send flag %s", (flag) => {

@@ -412,6 +412,18 @@ describe("Firebase deployment environment propagation", () => {
     );
   });
 
+  it("keeps the deployed smoke lead in the same scope as its saved query", () => {
+    const source = readFileSync(join(process.cwd(), "scripts/post-deploy-smoke.mjs"), "utf8");
+    expect(source).toContain('const scope = { businessUnit: "rt_solutions", location: "New Orleans, LA" }');
+    expect(source).toMatch(/const sourceRequest = \{\s*\.\.\.scope,/);
+    expect(source).toMatch(/doc\(leadDocId\)\.set\(\{[^}]*\.\.\.scope,/);
+    expect(source).toContain("params: sourceRequest");
+    expect(source).toContain("body: JSON.stringify(sourceRequest)");
+    expect(source).toContain("payload.leads[0]?.id === leadDocId");
+    expect(source).toContain("payload.leads[0]?.businessUnit === scope.businessUnit");
+    expect(source).toContain("payload.leads[0]?.location === scope.location");
+  });
+
   it("checks the deployed control-plane knowledge pack and removes its synthetic user", () => {
     const source = readFileSync(
       join(process.cwd(), "scripts/post-deploy-smoke.mjs"),

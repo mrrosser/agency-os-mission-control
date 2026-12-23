@@ -1,3 +1,16 @@
+# CRM dependency repairs — 2026-12-23
+
+Full and production-only public-registry audits found zero vulnerabilities after a clean install, down from 25 moderate package entries. All 2,604 tests passed, including RT intake and five focused compatibility and intake suites. Lint had no errors and the same two warnings in the Google callback. The deployment workflow still needs to validate the build and release.
+
+Next and its ESLint plugin move together to 15.5.31. Vitest moves to 4.1.12. Firebase Frameworks 0.11.8 requires Admin 11–13, so the Admin major version stays unchanged. Four exact parent overrides exceed the declared ranges for specific, tested callers.
+
+- Gaxios 6.7.1, Google GAX 4.6.1 and Teeny Request 9.0.0 only use the no-argument UUID v4 API. UUID 11.1.1 retains that CommonJS API. Loopback tests exercise both Storage multipart clients and the Firestore request ID helper.
+- Google GAX 5.0.6 declares Rimraf but its published runtime code does not import it. Rimraf 6.1.6 supports Node 22 and resolves patched Glob and Minimatch without the old Minimatch override. Tests load the Tasks and Secret Manager clients without credentials.
+
+Recheck each pin when its parent changes. Run `npm ci`, `npm audit`, `npm audit --omit=dev`, `npm run lint`, `npm test -- --testTimeout=30000` and `npm run build` on Node 22. The bundled npm 10.9.2 validated the lockfile. Global npm 11.6.2 reported inconsistent nested ranges during a separate `npm ls --all` diagnostic on both the base and candidate, including versions satisfying the printed ranges. The protected Firebase workflow remains the deployment path. No audit gates or credentials changed.
+
+---
+
 # RT website intake review inbox — 2026-12-22
 
 Implemented the dedicated RT intake receiver and private owner inbox.

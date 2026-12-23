@@ -1,4 +1,5 @@
 import type { LeadCandidate, LeadScoreSignals, LeadScoringCriteria } from "./types";
+import { matchesLeadLocation } from "./location";
 
 const MAX_SCORE = 100;
 
@@ -21,7 +22,9 @@ export function scoreLead(candidate: LeadCandidate, criteria: LeadScoringCriteri
     const website = normalize(candidate.website);
 
     const industryMatch = Boolean(industry) && (contains(candidateIndustry, industry) || contains(companyName, industry));
-    const locationMatch = Boolean(location) && contains(candidateLocation, location);
+    const locationMatch = candidate.source === "firestore"
+        ? matchesLeadLocation(candidateLocation, location)
+        : Boolean(location) && contains(candidateLocation, location);
     const keywordMatch = keywords.length > 0 && keywords.some((keyword) =>
         contains(companyName, keyword) || contains(candidateIndustry, keyword) || contains(website, keyword)
     );

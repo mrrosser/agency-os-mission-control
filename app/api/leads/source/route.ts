@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { FieldValue } from "firebase-admin/firestore";
@@ -72,25 +73,6 @@ export const POST = withApiHandler(
     const body = await parseJson(request, bodySchema);
     const user = await requireFirebaseAuth(request, log);
 
-    const idempotencyKey = request.headers.get("x-idempotency-key") || "";
-    const runId = idempotencyKey || crypto.randomUUID();
-    const runRef = getAdminDb().collection("lead_runs").doc(runId);
-
-    if (idempotencyKey) {
-      const existing = await runRef.get();
-      if (existing.exists && existing.data()?.userId === user.uid) {
-        const leadsSnap = await runRef.collection("leads").get();
-        const cached = leadsSnap.docs.map((doc) => doc.data());
-        return NextResponse.json({
-          runId,
-          leads: cached,
-          sourcesUsed: existing.data()?.sourcesUsed || [],
-          warnings: existing.data()?.warnings || [],
-          cached: true,
-        });
-      }
-    }
-
     const requestPayload: LeadSourceRequest = {
       query: body.query,
       industry: body.industry,
@@ -109,6 +91,37 @@ export const POST = withApiHandler(
 
     if (!requestPayload.query && !requestPayload.industry && !(requestPayload.sources || []).includes("firestore")) {
       throw new ApiError(400, "Provide a query or industry to source leads.");
+    }
+
+    const idempotencyKey = request.headers.get("x-idempotency-key") || "";
+    if (idempotencyKey && !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/.test(idempotencyKey)) {
+      throw new ApiError(400, "Invalid sourcing key.");
+    }
+    const runId = idempotencyKey || crypto.randomUUID();
+    const runRef = getAdminDb().collection("lead_runs").doc(runId);
+    const conflict = () => new ApiError(409, "Sourcing key unavailable. Start a new run.");
+    if (idempotencyKey) {
+      const existing = await runRef.get();
+      if (existing.exists) {
+        const run = existing.data();
+        // Only replay results collected under the current provider isolation rules.
+        if (!run || run.userId !== user.uid || run.businessUnit !== businessUnit ||
+            run.sourceScopeVersion !== 1 || !isDeepStrictEqual(run.request, stripUndefined(requestPayload))) {
+          throw conflict();
+        }
+        const leadsSnap = await runRef.collection("leads").get();
+        const cached = leadsSnap.docs.map((doc) => doc.data());
+        if (cached.some((row) => row.userId !== user.uid || row.businessUnit !== businessUnit)) {
+          throw conflict();
+        }
+        return NextResponse.json({
+          runId,
+          leads: cached,
+          sourcesUsed: run.sourcesUsed || [],
+          warnings: run.warnings || [],
+          cached: true,
+        });
+      }
     }
 
     log.info("lead.source.request", sanitizeLogPayload({
@@ -205,11 +218,12 @@ export const POST = withApiHandler(
       );
     });
 
-    batch.set(
+    batch.create(
       runRef,
       stripUndefined({
         userId: user.uid,
         request: requestPayload,
+        sourceScopeVersion: 1,
         businessUnit,
         offerCode,
         sourcesUsed,
@@ -220,10 +234,15 @@ export const POST = withApiHandler(
         total: scored.length,
         createdAt: FieldValue.serverTimestamp(),
       }) as Record<string, unknown>,
-      { merge: true }
     );
 
-    await batch.commit();
+    try {
+      await batch.commit();
+    } catch (error) {
+      // The create precondition protects the entire batch when two requests race.
+      if ((error as { code?: unknown } | null)?.code === 6) throw conflict();
+      throw error;
+    }
 
     log.info("lead.source.completed", {
       runId,

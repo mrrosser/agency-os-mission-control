@@ -89,6 +89,8 @@ const firestoreProvider: LeadSourceProvider = {
     const leads = await fetchFirestoreLeads({
       uid: args.uid,
       limit: args.request.limit || 10,
+      businessUnit: args.request.businessUnit,
+      location: args.request.location,
       log: args.log,
     });
 

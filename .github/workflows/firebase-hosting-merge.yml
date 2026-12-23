@@ -334,7 +334,7 @@ jobs:
             --no-traffic \
             --revision-suffix "$RUNTIME_SUFFIX" \
             --update-env-vars "^##^$ENV_UPDATES" \
-            --update-secrets "$SECOND_BRAIN_SECRET_REFS" \
+            --update-secrets "$SECOND_BRAIN_SECRET_REFS,RT_INTAKE_TOKEN=rt-intake-token:latest,RT_INTAKE_OWNER_UID=rt-intake-owner-uid:latest" \
             "${RUNTIME_CONFIG_ARGS[@]}" \
             --quiet
           RUNTIME_REVISION_STATE="$(gcloud run revisions describe "$RUNTIME_REVISION" \

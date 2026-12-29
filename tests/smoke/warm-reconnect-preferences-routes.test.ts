@@ -182,6 +182,62 @@ describe("public warm reconnect preference routes", () => {
     expect(JSON.stringify(vi.mocked(console.info).mock.calls)).not.toContain(token);
   });
 
+  it("accepts the standard multipart form with a case-sensitive boundary", async () => {
+    const boundary = "MixedCaseBoundary";
+    const content = [
+      "--" + boundary,
+      'Content-Disposition: form-data; name="List-Unsubscribe"',
+      "",
+      "One-Click",
+      "--" + boundary + "--",
+      "",
+    ].join("\r\n");
+    const request = new Request("https://example.invalid/unsubscribe", {
+      method: "POST",
+      headers: { "Content-Type": "multipart/form-data; boundary=" + boundary },
+      body: content,
+    });
+    const response = await oneClickPost(request as never, { params: Promise.resolve({ token }) });
+    expect(response.status).toBe(200);
+    expectPrivacyHeaders(response);
+    expect(unsubscribeMock).toHaveBeenCalledExactlyOnceWith(token, { requiredScope: "unsubscribe_only" });
+  });
+
+  it("ignores ambiguous, malformed, oversized and non-text multipart forms", async () => {
+    const forms = Array.from({ length: 6 }, () => new FormData());
+    for (const form of forms) form.append("List-Unsubscribe", "One-Click");
+    forms[0].append("List-Unsubscribe", "One-Click");
+    forms[1].append("extra", "ignored");
+    forms[2].set("List-Unsubscribe", "no");
+    forms[3].set("List-Unsubscribe", new Blob(["One-Click"]));
+    forms[4].set("List-Unsubscribe", "x".repeat(1025));
+    for (const body of [...forms, "bad multipart"]) {
+      const request = new Request("https://example.invalid/unsubscribe" + (body === forms[5] ? "?test=1" : ""), {
+        method: "POST",
+        headers: typeof body === "string" ? { "content-type": "multipart/form-data" } : {},
+        body,
+      });
+      const response = await oneClickPost(request as never, { params: Promise.resolve({ token }) });
+      expectPrivacyHeaders(response);
+    }
+    expect(unsubscribeMock).not.toHaveBeenCalled();
+  });
+
+  it("allows a safe retry after a storage exception without leaking private details", async () => {
+    unsubscribeMock.mockRejectedValueOnce(new Error("private-" + token));
+    const post = () => oneClickPost(new Request("https://example.invalid/unsubscribe", {
+      method: "POST", body: new URLSearchParams({ "List-Unsubscribe": "One-Click" }),
+    }) as never, { params: Promise.resolve({ token }) });
+    const retry = await post();
+    expectPrivacyHeaders(retry);
+    expect(retry.status).toBe(503);
+    expect(retry.headers.get("retry-after")).toBe("60");
+    const message = await retry.json();
+    expect(message.ok).toBe(false);
+    expect(JSON.stringify([message, vi.mocked(console.error).mock.calls])).not.toContain(token);
+    expect((await post()).status).toBe(200);
+  });
+
   it("accepts charset parameters but does not mutate for a non-exact or oversized form", async () => {
     const wrongBody = await oneClickPost(
       new Request(`http://localhost/api/crm/warm-reconnect/unsubscribe/${token}`, {

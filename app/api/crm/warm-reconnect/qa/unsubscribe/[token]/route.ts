@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { readBoundedRequestBody } from "@/lib/api/bounded-body";
+import { isOneClickRequest } from "@/lib/crm/one-click-request";
 import { unsubscribeWarmReconnectQaToken } from "@/lib/crm/warm-reconnect-qa";
 import { secureWarmReconnectQaJson } from "@/lib/crm/warm-reconnect-qa-route";
 
@@ -11,10 +11,17 @@ export async function HEAD() { return new Response(null, { headers: { "Cache-Con
 
 export async function POST(request: NextRequest, context: { params: Promise<{ token: string }> }) {
   try {
-    if (new URL(request.url).search || !request.headers.get("content-type")?.toLowerCase().startsWith("application/x-www-form-urlencoded")) return GET();
-    if (await readBoundedRequestBody(request, 1024) !== "List-Unsubscribe=One-Click") return GET();
+    if (!(await isOneClickRequest(request))) return GET();
     const { token } = await context.params;
     await unsubscribeWarmReconnectQaToken(token);
-  } catch { /* Intentionally omit dynamic URL and token from logging. */ }
+  } catch {
+    // Omit the dynamic URL, token and caught error.
+    const response = secureWarmReconnectQaJson(
+      { ok: false, testMode: true, message: "Please retry later." },
+      503
+    );
+    response.headers.set("Retry-After", "60");
+    return response;
+  }
   return GET();
 }

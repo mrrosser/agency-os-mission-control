@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { readBoundedRequestBody } from "@/lib/api/bounded-body";
+import { isOneClickRequest } from "@/lib/crm/one-click-request";
 import { globallyUnsubscribeWarmReconnectCapability } from "@/lib/crm/warm-reconnect-preferences";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +13,11 @@ const GENERIC_PAYLOAD = {
   message: "Your unsubscribe request has been received.",
 };
 
-function secureJson(correlationId = randomUUID()) {
-  const response = NextResponse.json(GENERIC_PAYLOAD);
+function secureJson(correlationId = randomUUID(), retry = false) {
+  const response = retry
+    ? NextResponse.json({ ok: false, message: "Please retry later." }, { status: 503 })
+    : NextResponse.json(GENERIC_PAYLOAD);
+  if (retry) response.headers.set("Retry-After", "60");
   response.headers.set("Cache-Control", "private, no-store, max-age=0");
   response.headers.set("Pragma", "no-cache");
   response.headers.set("Referrer-Policy", "no-referrer");
@@ -35,15 +38,7 @@ export async function GET() {
 export async function POST(request: NextRequest, context: RouteContext) {
   const correlationId = randomUUID();
   try {
-    if (new URL(request.url).search) return secureJson(correlationId);
-    const contentType = request.headers.get("content-type")?.toLowerCase() || "";
-    if (
-      !contentType.startsWith("application/x-www-form-urlencoded")
-    ) {
-      return secureJson(correlationId);
-    }
-    const rawBody = await readBoundedRequestBody(request, 1_024);
-    if (rawBody !== "List-Unsubscribe=One-Click") return secureJson(correlationId);
+    if (!(await isOneClickRequest(request))) return secureJson(correlationId);
     const { token } = await context.params;
     const result = await globallyUnsubscribeWarmReconnectCapability(token, {
       requiredScope: "unsubscribe_only",
@@ -64,6 +59,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
         correlationId,
       })
     );
-    return secureJson(correlationId);
+    return secureJson(correlationId, true);
   }
 }

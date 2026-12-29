@@ -1,3 +1,9 @@
+# One-click unsubscribe · 2026-12-29
+
+Production and isolated test mail now use the same bounded request parser. It accepts one exact List-Unsubscribe field with the value One-Click in either RFC 8058 form encoding. GET, query strings, malformed input, duplicates, files and oversized bodies cannot record an opt-out. Storage exceptions return HTTP 503 and a retry interval without echoing the capability. The production scope stays unsubscribe-only. The test route still uses separate storage.
+
+Run `npm ci` and `npm test -- tests/smoke/warm-reconnect-preferences-routes.test.ts tests/smoke/warm-reconnect-qa-routes.test.ts` in the app checkout. Use test fixtures only. Merge through the protected branch to run the Firebase Hosting release workflow. Verify the final Hosting binding and Cloud Run revision before delivery. Revert this change through the same release workflow if needed. No migration, campaign activation or credential change is required.
+
 # CRM dependency repairs — 2026-12-23
 
 Full and production-only public-registry audits found zero vulnerabilities after a clean install, down from 25 moderate package entries. All 2,604 tests passed, including RT intake and five focused compatibility and intake suites. Lint had no errors and the same two warnings in the Google callback. The deployment workflow still needs to validate the build and release.

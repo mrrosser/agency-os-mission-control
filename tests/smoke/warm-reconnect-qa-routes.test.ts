@@ -245,8 +245,16 @@ describe("QA public links never mutate on scans", () => {
     expect(mocks.unsubscribe).not.toHaveBeenCalled();
     await unsubscribe(post("List-Unsubscribe=One-Click"), { params: Promise.resolve({ token }) });
     expect(mocks.unsubscribe).toHaveBeenCalledWith(token);
+    const form = new FormData();
+    form.append("List-Unsubscribe", "One-Click");
+    await unsubscribe(new Request("https://example.invalid/test", {
+      method: "POST", body: form,
+    }) as never, { params: Promise.resolve({ token }) });
+    expect(mocks.unsubscribe).toHaveBeenCalledTimes(2);
     mocks.unsubscribe.mockRejectedValue(new Error(`do-not-log-${token}`));
     const response = await unsubscribe(post("List-Unsubscribe=One-Click"), { params: Promise.resolve({ token }) });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("60");
     expect(await response.text()).not.toContain(token);
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(token);
   });
